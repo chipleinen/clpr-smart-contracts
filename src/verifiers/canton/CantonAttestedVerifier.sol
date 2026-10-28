@@ -13,6 +13,13 @@ import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 ///         EIP-712 `CantonConfig` digest. A valid attestation lets `completeChannel` make the channel
 ///         ACTIVE; bundle verification is not supported until milestone 2.
 /// @dev Trust model (milestone 1):
+///      - This is a trust assumption on the operator committee, NOT a consensus/finality proof of the
+///        Canton ledger: any `threshold` colluding or compromised operators can forge an arbitrary
+///        config, including `serviceIdentity` (pointing the channel at a party of their choosing).
+///      - `verifyBundle` is unsupported in milestone 1 and always reverts `BundleVerificationUnsupported()`.
+///      - The signed `CantonConfig` does not include the `channelId`, so an attestation is valid for any
+///        channel using this verifier instance (the EIP-712 domain binds chain id and verifier address;
+///        the operator set and epoch are immutable per instance).
 ///      - The operator set, threshold and epoch are fixed at construction and immutable. The verifier
 ///        therefore keeps no per-channel trust anchor: `verifyConfig` returns empty
 ///        `initialTrustAnchor` / `initialTrustAnchorId` (stateless verifier, like Hiero).
