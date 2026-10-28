@@ -29,6 +29,7 @@ fs_permissions = [
     { access = "read", path = "test/verifiers/evm/qbft/fixtures" },
     { access = "read", path = "src/verifiers" },
     { access = "read", path = "test/verifiers" },
+    { access = "write", path = "../canton/vectors" },
 ]
 [profile.default.fuzz]
 runs = 256
