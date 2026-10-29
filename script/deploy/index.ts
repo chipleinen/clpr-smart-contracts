@@ -25,6 +25,9 @@ export {
     deployHieroVerifierStack,
     hieroVerifierStackToEnv,
     loadLedgerIdBytes,
+    deployCantonAttestedVerifier,
+    parseCantonOperatorSet,
+    type CantonVerifierDeployed,
     type E2EWithQbftVerifierDeployed,
     type E2EWithHieroVerifierDeployed,
     type HieroVerifierStack

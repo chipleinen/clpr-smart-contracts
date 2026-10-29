@@ -423,3 +423,76 @@ export async function deployEthMainnetVerifier(clients: DeployClients): Promise<
     console.error("[Deploy] ✓ Ethereum Mainnet Verifier deployed successfully");
     return {ethMainnetVerifier};
 }
+
+// ── Canton Attested Verifier (config only, operator-attested) ──────────
+
+export interface CantonVerifierDeployed {
+    cantonVerifier: `0x${string}`;
+    operators: `0x${string}`[];
+    threshold: number;
+    epoch: bigint;
+}
+
+/**
+ * Parse and normalize the operator set for CantonAttestedVerifier's constructor
+ * `(address[] operators, uint8 threshold, uint64 epoch)`. Operators are sorted
+ * strictly ascending (the contract requires it); duplicates, zero addresses and a
+ * non-majority threshold are rejected here with a readable error instead of the
+ * contract's InvalidOperatorSet() revert.
+ */
+export function parseCantonOperatorSet(
+    operatorsCsv: string,
+    thresholdRaw: string,
+    epochRaw: string
+): {operators: `0x${string}`[]; threshold: number; epoch: bigint} {
+    const operators = operatorsCsv
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+        .map((a) => {
+            if (!/^0x[0-9a-f]{40}$/.test(a)) throw new Error(`CANTON_OPERATORS: not an address: ${a}`);
+            if (/^0x0{40}$/.test(a)) throw new Error("CANTON_OPERATORS: zero address not allowed");
+            return a as `0x${string}`;
+        })
+        .sort();
+    for (let i = 1; i < operators.length; i++) {
+        if (operators[i] === operators[i - 1]) throw new Error(`CANTON_OPERATORS: duplicate ${operators[i]}`);
+    }
+    const n = operators.length;
+    if (n < 1 || n > 64) throw new Error(`CANTON_OPERATORS: need 1..64 operators, got ${n}`);
+    const threshold = Number(thresholdRaw);
+    if (!Number.isInteger(threshold) || threshold > n || 2 * threshold <= n) {
+        throw new Error(`CANTON_THRESHOLD: need a strict majority t (2t > n, t <= n) for n=${n}, got ${thresholdRaw}`);
+    }
+    if (!/^\d+$/.test(epochRaw.trim())) throw new Error(`CANTON_EPOCH: not a uint64: ${epochRaw}`);
+    const epoch = BigInt(epochRaw.trim());
+    if (epoch >= 1n << 64n) throw new Error(`CANTON_EPOCH: exceeds uint64: ${epochRaw}`);
+    return {operators, threshold, epoch};
+}
+
+/**
+ * Deploy CantonAttestedVerifier from env CANTON_OPERATORS (comma-separated
+ * addresses), CANTON_THRESHOLD and CANTON_EPOCH. Trust model: an operator quorum
+ * attests the Canton config; this is not a Canton consensus/finality proof.
+ */
+export async function deployCantonAttestedVerifier(clients: DeployClients): Promise<CantonVerifierDeployed> {
+    console.error("[Deploy] =========================================");
+    console.error("[Deploy] Deploying Canton Attested Verifier (operator-attested config)");
+    console.error("[Deploy] =========================================");
+
+    const {operators, threshold, epoch} = parseCantonOperatorSet(
+        process.env.CANTON_OPERATORS ?? "",
+        process.env.CANTON_THRESHOLD ?? "",
+        process.env.CANTON_EPOCH ?? ""
+    );
+    console.error(`[Deploy]   operators (sorted): ${operators.join(", ")}`);
+    console.error(`[Deploy]   threshold: ${threshold} of ${operators.length}, epoch: ${epoch}`);
+
+    const cantonVerifier =
+        envAddress("CANTON_VERIFIER") ??
+        (console.error("[Deploy] Deploying CantonAttestedVerifier"),
+        await deployArtifact(clients, "CantonAttestedVerifier", [operators, threshold, epoch]));
+
+    console.error("[Deploy] ✓ Canton Attested Verifier deployed successfully");
+    return {cantonVerifier, operators, threshold, epoch};
+}

@@ -13,6 +13,10 @@
  *   e2e-with-qbft-verifier   Deploy full E2E stack with QBFTVerifier
  *                              [--min-committed-seals <n>]  (default: 1)
  *   e2e-with-hiero-verifier  Deploy full E2E stack with HieroVerifier
+ *   canton-verifier          Deploy CantonAttestedVerifier (operator-attested Canton
+ *                              config; not a Canton finality proof). Env:
+ *                              CLPR_SERVICE, CANTON_OPERATORS (comma-separated
+ *                              addresses), CANTON_THRESHOLD, CANTON_EPOCH
  *
  * Output:
  *   Deployed addresses are ALWAYS printed to stdout as a JSON object
@@ -63,6 +67,7 @@ import {
     deployQbftVerifier,
     deploySeiVerifierStack,
     deployEthMainnetVerifier,
+    deployCantonAttestedVerifier,
     hieroVerifierStackToEnv,
     seiVerifierStackToEnv,
     loadLedgerIdBytes
@@ -82,7 +87,8 @@ type Mode =
     | "hiero-verifier"
     | "qbft-verifier"
     | "sei-verifier"
-    | "eth-mainnet-verifier";
+    | "eth-mainnet-verifier"
+    | "canton-verifier";
 
 const VALID_MODES: Mode[] = [
     "all",
@@ -94,7 +100,8 @@ const VALID_MODES: Mode[] = [
     "hiero-verifier",
     "qbft-verifier",
     "sei-verifier",
-    "eth-mainnet-verifier"
+    "eth-mainnet-verifier",
+    "canton-verifier"
 ];
 
 /** Output formats. Only "json" today; enum-shaped so more can be added later. */
@@ -350,6 +357,9 @@ async function main(): Promise<void> {
         case "eth-mainnet-verifier":
             console.error("[Deploy]   Deploy Ethereum mainnet verifier (1 contract) against existing ClprService");
             break;
+        case "canton-verifier":
+            console.error("[Deploy]   Deploy CantonAttestedVerifier (1 contract, operator-attested config) against existing ClprService");
+            break;
     }
     console.error("");
 
@@ -397,6 +407,9 @@ async function main(): Promise<void> {
             break;
         case "eth-mainnet-verifier":
             requireEnv(["PRIVATE_KEY", "CLPR_SERVICE"], envFile);
+            break;
+        case "canton-verifier":
+            requireEnv(["PRIVATE_KEY", "CLPR_SERVICE", "CANTON_OPERATORS", "CANTON_THRESHOLD", "CANTON_EPOCH"], envFile);
             break;
     }
 
@@ -513,6 +526,16 @@ async function main(): Promise<void> {
             addresses = {ETH_MAINNET_VERIFIER: result.ethMainnetVerifier};
             console.error("=========================================");
             console.error(`  EthMainnetVerifier → ${result.ethMainnetVerifier} (env: ETH_MAINNET_VERIFIER)`);
+            break;
+        }
+        case "canton-verifier": {
+            const result = await deployCantonAttestedVerifier(clients);
+            addresses = {CANTON_VERIFIER: result.cantonVerifier};
+            console.error("=========================================");
+            console.error(
+                `  CantonAttestedVerifier → ${result.cantonVerifier} (env: CANTON_VERIFIER, ` +
+                    `${result.threshold}-of-${result.operators.length} operators, epoch ${result.epoch})`
+            );
             break;
         }
     }
