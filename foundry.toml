@@ -29,6 +29,10 @@ fs_permissions = [
     { access = "read", path = "test/verifiers/evm/qbft/fixtures" },
     { access = "read", path = "src/verifiers" },
     { access = "read", path = "test/verifiers" },
+    { access = "write", path = "../canton/vectors" },
+    # Read-only: TS-produced EIP-712 config-attestation fixture (canton-relay) cross-checked by
+    # test/verifiers/canton/CantonAttestedVerifier.t.sol.
+    { access = "read", path = "../packages/canton-relay/test/fixtures" },
 ]
 [profile.default.fuzz]
 runs = 256
